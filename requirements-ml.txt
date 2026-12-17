@@ -1,8 +1,8 @@
-# Modellash muhiti (Python 3.12). Intel Mac uchun PyTorch 2.2.2 oxirgi versiya va numpy<2 talab qiladi.
+# Modelling environment (Python 3.12). On Intel Macs, PyTorch 2.2.2 is the last release and requires numpy<2.
 torch==2.2.2
 numpy<2
 pandas>=2.2
 scikit-learn>=1.6
-xgboost==2.1.4   # yangi versiyalar Anaconda libomp bilan yuklanmaydi
+xgboost==2.1.4   # newer versions fail to load with Anaconda's libomp
 matplotlib>=3.8
 joblib>=1.3

@@ -1,11 +1,11 @@
-"""PyTorch neyron tarmog'i (entity embeddings + MLP), sklearn bilan to'liq mos o'ram.
+"""PyTorch neural network (entity embeddings + MLP) with a fully sklearn-compatible wrapper.
 
-Jadval ma'lumotlari uchun klassik yondashuv: har bir kategorik ustun (brend, model, viloyat...)
-o'zining o'qitiladigan embedding vektoriga ega, raqamli ustunlar standartlashtiriladi,
-so'ng hammasi birlashtirilib MLP ga beriladi.
+A classic approach for tabular data: each categorical column (brand, model, region, ...) gets
+its own trainable embedding vector, numeric columns are standardized, and everything is
+concatenated and fed into an MLP.
 
-O'ram sklearn `fit/predict` interfeysiga ega, shuning uchun Pipeline, TransformedTargetRegressor
-va joblib bilan boshqa modellar kabi ishlatiladi.
+The wrapper exposes the sklearn `fit/predict` interface, so it is used with Pipeline,
+TransformedTargetRegressor and joblib just like the other models.
 """
 import copy
 
@@ -19,7 +19,7 @@ from torch import nn
 class _TabularNet(nn.Module):
     def __init__(self, cardinalities, n_numeric, hidden=(256, 128, 64), dropout=0.15):
         super().__init__()
-        # Embedding o'lchami: kategoriyalar soniga qarab (fast.ai qoidasi), 2..32 oralig'ida
+        # Embedding size depends on the number of categories (fast.ai rule of thumb), clipped to 2..32
         self.embeddings = nn.ModuleList(
             nn.Embedding(n, int(np.clip(round(1.6 * n ** 0.56), 2, 32))) for n in cardinalities
         )
@@ -39,7 +39,7 @@ class _TabularNet(nn.Module):
 
 
 class TorchTabularRegressor(RegressorMixin, BaseEstimator):
-    """Kategorik ustunlar (matn turidagi) avtomatik aniqlanadi, qolganlari raqamli hisoblanadi."""
+    """Categorical columns (string dtype) are detected automatically; all others are treated as numeric."""
 
     def __init__(self, hidden=(256, 128, 64), dropout=0.15, lr=2e-3, weight_decay=1e-5,
                  batch_size=512, max_epochs=80, patience=10, val_fraction=0.1,
@@ -55,11 +55,11 @@ class TorchTabularRegressor(RegressorMixin, BaseEstimator):
         self.random_state = random_state
         self.verbose = verbose
 
-    # ---------- ma'lumotni tensorga o'girish ----------
+    # ---------- data -> tensors ----------
     def _encode(self, X):
         X = pd.DataFrame(X)
         cat = np.stack([
-            X[c].astype(str).map(self.vocab_[c]).fillna(0).to_numpy(dtype=np.int64)  # 0 = noma'lum
+            X[c].astype(str).map(self.vocab_[c]).fillna(0).to_numpy(dtype=np.int64)  # 0 = unknown
             for c in self.cat_cols_
         ], axis=1)
         num = (X[self.num_cols_].to_numpy(dtype=np.float32) - self.num_mean_) / self.num_std_
@@ -82,7 +82,7 @@ class TorchTabularRegressor(RegressorMixin, BaseEstimator):
         x_cat, x_num = self._encode(X)
         y_t = torch.from_numpy((y - self.y_mean_) / self.y_std_)
 
-        # Ichki validatsiya - early stopping uchun
+        # Inner validation split for early stopping
         idx = rng.permutation(len(X))
         n_val = int(len(X) * self.val_fraction)
         val_idx, tr_idx = torch.from_numpy(idx[:n_val]), torch.from_numpy(idx[n_val:])
@@ -91,7 +91,7 @@ class TorchTabularRegressor(RegressorMixin, BaseEstimator):
                                 len(self.num_cols_), self.hidden, self.dropout)
         opt = torch.optim.AdamW(self.net_.parameters(), lr=self.lr, weight_decay=self.weight_decay)
         sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.5, patience=3)
-        loss_fn = nn.SmoothL1Loss(beta=0.5)  # Huber: shovqinli narxlarga chidamliroq
+        loss_fn = nn.SmoothL1Loss(beta=0.5)  # Huber: more robust to noisy listing prices
 
         best_loss, best_state, bad_epochs = np.inf, None, 0
         self.history_ = []
@@ -100,7 +100,7 @@ class TorchTabularRegressor(RegressorMixin, BaseEstimator):
             perm = tr_idx[torch.randperm(len(tr_idx))]
             for start in range(0, len(perm), self.batch_size):
                 b = perm[start:start + self.batch_size]
-                if len(b) < 2:  # BatchNorm bitta namuna bilan ishlamaydi
+                if len(b) < 2:  # BatchNorm does not work with a single sample
                     continue
                 opt.zero_grad()
                 loss = loss_fn(self.net_(x_cat[b], x_num[b]), y_t[b])

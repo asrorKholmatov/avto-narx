@@ -1,4 +1,4 @@
-"""API testlari: .venv-ml/bin/pytest -q"""
+"""API tests: .venv-ml/bin/pytest -q"""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,7 +11,7 @@ CAR = {"brand": "Chevrolet", "model": "Cobalt", "year": 2021, "mileage_km": 6000
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app) as c:  # lifespan (model yuklash) ishga tushadi
+    with TestClient(app) as c:  # runs the lifespan (model loading)
         yield c
 
 
@@ -60,4 +60,4 @@ def test_batch(client):
 
 
 def test_index_page(client):
-    assert "Avtomobil narxi" in client.get("/").text
+    assert "Car Price" in client.get("/").text

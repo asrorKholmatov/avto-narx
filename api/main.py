@@ -1,16 +1,16 @@
-"""OLX avtomobil narxi bashorati - FastAPI xizmati.
+"""OLX car price prediction - FastAPI service.
 
-Ishga tushirish (loyiha papkasidan):
+Run (from the project root):
     .venv-ml/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
 
 Endpointlar:
-    GET  /               - oddiy web forma
-    GET  /health         - xizmat holati
-    GET  /model/info     - model nomi va test metrikalari
-    GET  /options        - ruxsat etilgan qiymatlar (brend -> modellar, yoqilg'i, kuzov ...)
-    POST /predict        - bitta mashina narxi
-    POST /predict/batch  - 1000 tagacha mashina
-    GET  /docs           - Swagger hujjatlari
+    GET  /               - simple web form
+    GET  /health         - service health
+    GET  /model/info     - model name and test metrics
+    GET  /options        - allowed values (brand -> models, fuel type, body type, ...)
+    POST /predict        - price of one car
+    POST /predict/batch  - up to 1000 cars
+    GET  /docs           - Swagger docs
 """
 import json
 import os
@@ -18,7 +18,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import src  # noqa: F401  # xgboost'ni boshqa kutubxonalardan oldin yuklaydi (src/__init__.py)
+import src  # noqa: F401  # loads xgboost before other libraries (src/__init__.py)
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -47,8 +47,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="OLX.uz avtomobil narxi API",
-    description="62 784 ta OLX.uz e'loni asosida o'qitilgan XGBoost / PyTorch / sklearn modellardan eng yaxshisi.",
+    title="OLX.uz Car Price API",
+    description="Best of XGBoost / PyTorch / scikit-learn models trained on 62,784 OLX.uz car listings.",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -57,12 +57,12 @@ app = FastAPI(
 def _warnings(car: CarFeatures) -> list[str]:
     meta, out = state["meta"], []
     if car.brand not in state["known_brands"]:
-        out.append(f"'{car.brand}' brendi o'quv ma'lumotida yo'q - bashorat ishonchsiz bo'lishi mumkin")
+        out.append(f"Brand '{car.brand}' is not in the training data - the prediction may be unreliable")
     elif car.model not in meta["brand_models"].get(car.brand, []):
-        out.append(f"'{car.brand} {car.model}' modeli o'quv ma'lumotida yo'q - brend o'rtachasiga tayanadi")
+        out.append(f"Model '{car.brand} {car.model}' is not in the training data - falls back to the brand average")
     for col in ["fuel_type", "transmission", "body_type", "color", "region"]:
         if getattr(car, col) not in meta["categories"][col]:
-            out.append(f"{col}='{getattr(car, col)}' noma'lum qiymat")
+            out.append(f"{col}='{getattr(car, col)}' is an unknown value")
     return out
 
 
@@ -116,7 +116,7 @@ def predict(car: CarFeatures):
     try:
         return _predict([car])[0]
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"Bashorat xatosi: {e}") from e
+        raise HTTPException(status_code=500, detail=f"Prediction error: {e}") from e
 
 
 @app.post("/predict/batch", response_model=BatchResponse)
@@ -124,4 +124,4 @@ def predict_batch(req: BatchRequest):
     try:
         return BatchResponse(predictions=_predict(req.cars), model_name=state["metrics"]["best_model"])
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"Bashorat xatosi: {e}") from e
+        raise HTTPException(status_code=500, detail=f"Prediction error: {e}") from e

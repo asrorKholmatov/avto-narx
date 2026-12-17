@@ -1,6 +1,6 @@
-"""Saqlangan eng yaxshi model bilan mashina narxini bashorat qilish.
+"""Predict a car price with the saved best model.
 
-Misol:
+Example:
   .venv-ml/bin/python predict.py
   .venv-ml/bin/python predict.py --brand Chevrolet --model Cobalt --year 2021 --mileage 60000 \
       --engine 1.5 --fuel Gas-Petrol --transmission Automatic --body Sedan --color White \
@@ -18,17 +18,17 @@ MODEL_PATH = ROOT / "models" / "best_model.joblib"
 
 
 def load_model():
-    return joblib.load(MODEL_PATH)  # src/ moduli import qilinadigan joyda ishga tushiring
+    return joblib.load(MODEL_PATH)  # run from a place where the src/ package is importable
 
 
 def predict_price(model, cars):
-    """cars: dict yoki dict'lar ro'yxati (RAW_COLUMNS ustunlari bilan). USD narx qaytaradi."""
+    """cars: a dict or a list of dicts with the RAW_COLUMNS keys. Returns prices in USD."""
     df = pd.DataFrame([cars] if isinstance(cars, dict) else cars)
     return model.predict(df)
 
 
 def main():
-    p = argparse.ArgumentParser(description="OLX mashina narxi bashorati (USD)")
+    p = argparse.ArgumentParser(description="OLX car price prediction (USD)")
     p.add_argument("--brand", default="Chevrolet")
     p.add_argument("--model", default="Cobalt")
     p.add_argument("--year", type=int, default=2021)
@@ -50,8 +50,8 @@ def main():
            "owners": a.owners, "region": a.region}
     meta = json.loads((ROOT / "models" / "metrics.json").read_text())
     price = predict_price(load_model(), car)[0]
-    print(f"Model: {meta['best_model']}  (test median xato ~{meta['final_model_test_metrics']['MedAPE_%']:.0f}%)")
-    print(f"{a.brand} {a.model} {a.year}, {a.mileage:,.0f} km  ->  taxminiy narx: ${price:,.0f}")
+    print(f"Model: {meta['best_model']}  (median test error ~{meta['final_model_test_metrics']['MedAPE_%']:.0f}%)")
+    print(f"{a.brand} {a.model} {a.year}, {a.mileage:,.0f} km  ->  estimated price: ${price:,.0f}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""API so'rov va javob sxemalari (pydantic)."""
+"""API request and response schemas (pydantic)."""
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,24 +13,24 @@ class CarFeatures(BaseModel):
         "condition": "Good", "owners": 1, "region": "Tashkent",
     }})
 
-    brand: str = Field(..., min_length=1, max_length=60, description="Brend, masalan Chevrolet")
-    model: str = Field(..., min_length=1, max_length=80, description="Model, masalan Cobalt")
-    year: int = Field(..., ge=1960, le=2027, description="Ishlab chiqarilgan yil")
-    mileage_km: float = Field(..., ge=0, le=1_000_000, description="Probeg, km")
-    engine_l: float = Field(..., ge=0, le=8.0, description="Dvigatel hajmi, litr (elektromobil uchun 0)")
+    brand: str = Field(..., min_length=1, max_length=60, description="Brand, e.g. Chevrolet")
+    model: str = Field(..., min_length=1, max_length=80, description="Model, e.g. Cobalt")
+    year: int = Field(..., ge=1960, le=2027, description="Production year")
+    mileage_km: float = Field(..., ge=0, le=1_000_000, description="Mileage, km")
+    engine_l: float = Field(..., ge=0, le=8.0, description="Engine displacement, litres (0 for electric cars)")
     fuel_type: str = Field("Gas-Petrol", max_length=40)
     transmission: str = Field("Manual", max_length=40)
     body_type: str = Field("Sedan", max_length=40)
     color: str = Field("White", max_length=40)
     condition: Condition = "Good"
-    owners: int = Field(1, ge=1, le=4, description="Egalari soni (4 = 4 va undan ko'p)")
+    owners: int = Field(1, ge=1, le=4, description="Number of owners (4 = 4 or more)")
     region: str = Field("Tashkent", max_length=40)
 
 
 class PriceRange(BaseModel):
     low: float
     high: float
-    coverage: float = Field(..., description="Oraliqning test to'plamidagi qamrovi, masalan 0.8 = 80%")
+    coverage: float = Field(..., description="Coverage of the interval on the test set, e.g. 0.8 = 80%")
 
 
 class Prediction(BaseModel):

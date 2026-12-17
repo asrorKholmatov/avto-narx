@@ -1,4 +1,4 @@
-# MUHIM: xgboost torch'dan OLDIN import qilinishi kerak. Aks holda macOS (Intel) da ikkala kutubxona
-# turli OpenMP (libomp) versiyalarini yuklab, jarayon segfault bilan yiqiladi.
-# `src` dan har qanday import (jumladan joblib model yuklash) shu faylni birinchi ishga tushiradi.
+# IMPORTANT: xgboost must be imported BEFORE torch. Otherwise, on (Intel) macOS the two libraries
+# load different OpenMP runtimes (libomp) and the process crashes with a segfault.
+# Any import from `src` (including loading the joblib model) runs this file first.
 import xgboost  # noqa: F401

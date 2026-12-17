@@ -1,5 +1,5 @@
-# Faqat API (inference) uchun. Versiyalar model saqlangan muhit bilan bir xil bo'lishi SHART
-# (joblib/pickle fayli boshqa sklearn/pandas versiyasida ochilmasligi yoki xato ishlashi mumkin).
+# For the API (inference) only. Versions MUST match the environment the model was saved in
+# (a joblib/pickle file may fail to load or behave incorrectly with other sklearn/pandas versions).
 numpy==1.26.4
 pandas==3.0.6
 scikit-learn==1.10.0

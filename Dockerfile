@@ -1,4 +1,4 @@
-# OLX avtomobil narxi API - production image (faqat inference, PyTorch kerak emas)
+# OLX car price API - production image (inference only, no PyTorch needed)
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     OMP_NUM_THREADS=2
 
-# xgboost Linux'da OpenMP (libgomp) talab qiladi
+# xgboost needs OpenMP (libgomp) on Linux
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 

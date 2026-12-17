@@ -1,17 +1,17 @@
-"""OLX avtomobil narxini bashorat qilish: 3 ta algoritmni o'qitish, solishtirish va eng yaxshisini saqlash.
+"""OLX car price prediction: train and compare 3 algorithms, then save the best one.
 
-Modellar (hammasi bir xil sklearn Pipeline ichida, log(narx) ustida o'qitiladi):
-  1. HistGradientBoosting  - sklearn gradient boosting (TargetEncoder + native kategorik)
-  2. XGBoost               - native kategorik split + TargetEncoder, early stopping (sklearn o'ramida)
-  3. PyTorch NN            - entity embeddings + MLP (sklearn o'ramida)
+Models (all inside the same sklearn Pipeline, trained on log(price)):
+  1. HistGradientBoosting  - sklearn gradient boosting (TargetEncoder + native categorical splits)
+  2. XGBoost               - native categorical splits + TargetEncoder, early stopping (sklearn wrapper)
+  3. PyTorch NN            - entity embeddings + MLP (sklearn wrapper)
 
-Ma'lumot: train 70% / validation 15% / test 15%.
-Eng yaxshi model validation MAE bo'yicha tanlanadi, test esa faqat yakuniy hisobot uchun.
-Tanlangan model train+validation da qayta o'qitilib, models/best_model.joblib ga saqlanadi.
+Data split: train 70% / validation 15% / test 15%.
+The best model is selected by validation MAE; the test set is used only for the final report.
+The selected model is refit on train+validation and saved to models/best_model.joblib.
 
-Giperparametrlar validation to'plamida qisqa qidiruv bilan tanlangan (README ga qarang).
+Hyperparameters were chosen with a short search on the validation set (see README).
 
-Ishga tushirish:  .venv-ml/bin/python train.py
+Run:  .venv-ml/bin/python train.py
 """
 import json
 import time
@@ -25,7 +25,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import sklearn
-import xgboost  # torch'dan oldin bo'lishi shart (src/__init__.py ga qarang)
+import xgboost  # must be imported before torch (see src/__init__.py)
 import torch
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
@@ -46,12 +46,12 @@ REPORTS_DIR = ROOT / "reports"
 TARGET = "price_usd"
 SEED = 42
 
-HIGH_CARD = ["brand", "brand_model"]                              # ko'p qiymatli -> TargetEncoder
-LOW_CARD = [c for c in CATEGORICAL_FEATURES if c not in HIGH_CARD]  # kam qiymatli -> native kategorik
+HIGH_CARD = ["brand", "brand_model"]                              # high cardinality -> TargetEncoder
+LOW_CARD = [c for c in CATEGORICAL_FEATURES if c not in HIGH_CARD]  # low cardinality -> native categorical
 
 
 def make_model(name):
-    """Har bir algoritm uchun to'liq pipeline: xom ustunlar -> belgilar -> model; target log ko'rinishda."""
+    """Full pipeline per algorithm: raw columns -> features -> model, with a log-transformed target."""
     if name == "HistGradientBoosting":
         pre = ColumnTransformer([
             ("num", "passthrough", NUMERIC_FEATURES),
@@ -99,8 +99,8 @@ def evaluate(y_true, y_pred):
 
 def plot_comparison(results, path):
     names = list(results)
-    metrics = [("MAE", "MAE, USD (kam = yaxshi)"), ("MedAPE_%", "Median xato, % (kam = yaxshi)"),
-               ("R2", "R² (ko'p = yaxshi)")]
+    metrics = [("MAE", "MAE, USD (lower is better)"), ("MedAPE_%", "Median error, % (lower is better)"),
+               ("R2", "R² (higher is better)")]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
     best = min(names, key=lambda n: results[n]["val"]["MAE"])
     colors = ["#2a6fdb" if n == best else "#9bb7e8" for n in names]
@@ -113,7 +113,7 @@ def plot_comparison(results, path):
         ax.set_title(title, fontweight="bold")
         ax.spines[["top", "right"]].set_visible(False)
         ax.tick_params(axis="x", labelsize=9)
-    fig.suptitle("Test to'plamida modellarni solishtirish (to'q ko'k = tanlangan model)", fontweight="bold")
+    fig.suptitle("Model comparison on the test set (dark blue = selected model)", fontweight="bold")
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
@@ -124,19 +124,19 @@ def plot_pred_vs_actual(y_true, y_pred, name, path):
     ax = axes[0]
     ax.hexbin(y_true, y_pred, gridsize=60, xscale="log", yscale="log", cmap="Blues", mincnt=1, linewidths=0)
     lim = [max(300, min(y_true.min(), y_pred.min())), max(y_true.max(), y_pred.max())]
-    ax.plot(lim, lim, color="#e4572e", lw=1.5, label="ideal bashorat")
-    ax.set_xlabel("Haqiqiy narx, USD (log)")
-    ax.set_ylabel("Bashorat, USD (log)")
-    ax.set_title(f"{name}: bashorat va haqiqiy narx (test)", fontweight="bold")
+    ax.plot(lim, lim, color="#e4572e", lw=1.5, label="perfect prediction")
+    ax.set_xlabel("Actual price, USD (log)")
+    ax.set_ylabel("Predicted price, USD (log)")
+    ax.set_title(f"{name}: predicted vs actual price (test)", fontweight="bold")
     ax.legend()
 
     ax = axes[1]
     err = (y_pred - y_true) / y_true * 100
     ax.hist(np.clip(err, -100, 100), bins=80, color="#2a6fdb")
     ax.axvline(0, color="#e4572e", lw=1.5)
-    ax.set_xlabel("Nisbiy xato, % (bashorat - haqiqiy) / haqiqiy; ±100% da kesilgan")
-    ax.set_ylabel("E'lonlar soni")
-    ax.set_title(f"Xato taqsimoti — median |xato| {np.median(np.abs(err)):.1f}%", fontweight="bold")
+    ax.set_xlabel("Relative error, % = (predicted - actual) / actual; clipped at ±100%")
+    ax.set_ylabel("Number of listings")
+    ax.set_title(f"Error distribution — median |error| {np.median(np.abs(err)):.1f}%", fontweight="bold")
     for a in axes:
         a.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
@@ -145,10 +145,10 @@ def plot_pred_vs_actual(y_true, y_pred, name, path):
 
 
 def build_serving_meta(model_name, final_model, X_trval, X_test, y_test):
-    """API uchun ma'lumot: ruxsat etilgan qiymatlar, brend->modellar ro'yxati va bashorat oralig'i.
+    """Metadata for the API: allowed values, brand -> models list and prediction-interval factors.
 
-    Oraliq: yakuniy modelning test to'plamidagi haqiqiy/bashorat nisbati kvantillari (empirik, 80% va 50%).
-    Test to'plami o'qitishda ishlatilmagan, shuning uchun bu oraliq halol baho.
+    Interval: quantiles of the actual/predicted ratio of the final model on the test set (empirical, 80% and 50%).
+    The test set was never used for training.
     """
     ratio = np.asarray(y_test) / final_model.predict(X_test)
     bm = X_trval.groupby(["brand", "model"]).size().reset_index(name="n")
@@ -173,8 +173,8 @@ def main():
     REPORTS_DIR.mkdir(exist_ok=True)
     np.random.seed(SEED)
     torch.manual_seed(SEED)
-    # Intel Mac + Anaconda: XGBoost eski libomp ni, torch esa libiomp5 ni yuklaydi; ikkalasi ko'p oqimda
-    # ishlasa torch deadlock bo'ladi. Kichik MLP uchun 1 oqim yetarli va barqaror.
+    # Intel Mac + Anaconda: XGBoost loads an old libomp and torch loads libiomp5; if both run
+    # multi-threaded, torch deadlocks. One thread is enough (and stable) for a small MLP.
     torch.set_num_threads(1)
 
     df = pd.read_csv(DATA)
@@ -182,7 +182,7 @@ def main():
     X_trval, X_test, y_trval, y_test = train_test_split(X, y, test_size=0.15, random_state=SEED)
     X_train, X_val, y_train, y_val = train_test_split(X_trval, y_trval, test_size=0.15 / 0.85,
                                                       random_state=SEED)
-    print(f"Ma'lumot: {len(df):,} qator  ->  train {len(X_train):,} / val {len(X_val):,} / test {len(X_test):,}\n")
+    print(f"Data: {len(df):,} rows  ->  train {len(X_train):,} / val {len(X_val):,} / test {len(X_test):,}\n")
 
     results, fitted = {}, {}
     test_preds = X_test[["brand", "model", "year", "mileage_km"]].copy()
@@ -200,31 +200,31 @@ def main():
         fitted[name] = model
         test_preds[name] = model.predict(X_test)
         est = model.regressor_.named_steps["model"]
-        if hasattr(est, "history_"):  # PyTorch NN: validation loss har epoxada
+        if hasattr(est, "history_"):  # PyTorch NN: validation loss per epoch
             results[name]["val_loss_history"] = [round(v, 5) for v in est.history_]
-        if hasattr(est, "best_iteration_"):  # XGBoost: early stopping tanlagan daraxtlar soni
+        if hasattr(est, "best_iteration_"):  # XGBoost: number of trees chosen by early stopping
             results[name]["best_iteration"] = est.best_iteration_
         v, t = results[name]["val"], results[name]["test"]
         print(f"  {secs:6.1f}s | val MAE ${v['MAE']:,.0f}  R² {v['R2']:.4f} | "
               f"test MAE ${t['MAE']:,.0f}  RMSE ${t['RMSE']:,.0f}  R² {t['R2']:.4f}  MedAPE {t['MedAPE_%']:.1f}%\n")
 
     table = pd.DataFrame({n: r["test"] for n, r in results.items()}).T
-    print("Test natijalari:\n", table.round(3).to_string(), "\n")
+    print("Test results:\n", table.round(3).to_string(), "\n")
 
     test_preds.to_csv(REPORTS_DIR / "test_predictions.csv", index=False)
 
     best_name = min(results, key=lambda n: results[n]["val"]["MAE"])
-    print(f"Eng yaxshi model (validation MAE bo'yicha): {best_name}")
+    print(f"Best model (by validation MAE): {best_name}")
 
     plot_comparison(results, REPORTS_DIR / "model_comparison.png")
     plot_pred_vs_actual(y_test.to_numpy(), fitted[best_name].predict(X_test), best_name,
                         REPORTS_DIR / "best_model_predictions.png")
 
-    # Yakuniy model: train + validation da qayta o'qitiladi (test hech qachon o'qitishda ishlatilmaydi)
-    print("Eng yaxshi model train+validation da qayta o'qitilmoqda...")
+    # Final model: refit on train + validation (the test set is never used for training)
+    print("Refitting the best model on train+validation...")
     final = clone(make_model(best_name)).fit(X_trval, y_trval)
     final_test = evaluate(y_test, final.predict(X_test))
-    print(f"  Yakuniy model test: MAE ${final_test['MAE']:,.0f}  R² {final_test['R2']:.4f}  "
+    print(f"  Final model, test: MAE ${final_test['MAE']:,.0f}  R² {final_test['R2']:.4f}  "
           f"MedAPE {final_test['MedAPE_%']:.1f}%")
 
     joblib.dump(final, MODELS_DIR / "best_model.joblib", compress=3)
@@ -242,8 +242,7 @@ def main():
     (MODELS_DIR / "metrics.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
     serving = build_serving_meta(best_name, final, X_trval, X_test, y_test)
     (MODELS_DIR / "serving_meta.json").write_text(json.dumps(serving, indent=1, ensure_ascii=False))
-    print(f"\nSaqlandi: {MODELS_DIR / 'best_model.joblib'}\n          {MODELS_DIR / 'metrics.json'}"
-          f"\n          {MODELS_DIR / 'serving_meta.json'}")
+    print("\nSaved: models/best_model.joblib\n       models/metrics.json\n       models/serving_meta.json")
 
 
 if __name__ == "__main__":

@@ -1,13 +1,13 @@
-"""OLX.uz dan yengil avtomobil e'lonlarini yig'ib, data/raw/olx_raw.csv ga yozadi.
+"""Collects passenger car listings from OLX.uz and writes them to data/raw/olx_raw.csv.
 
-OLX sahifasi ma'lumotni JSON API orqali oladi (/api/v1/offers/), biz ham shundan foydalanamiz:
-bitta so'rov 40 ta e'lonni barcha parametrlari bilan qaytaradi, HTML parse kerak emas.
+The OLX page loads its data from a JSON API (/api/v1/offers/), and so do we: one request
+returns 40 listings with all their attributes, so no HTML parsing is needed.
 
-Muammo: API bitta qidiruv uchun ko'pi bilan 1000 ta e'lon beradi.
-Yechim: narxni oraliqlarga bo'lamiz. Oraliqda 1000 dan ko'p e'lon bo'lsa, uni yana ikkiga bo'lamiz.
+Problem: the API returns at most 1000 listings per search.
+Solution: split the price range into intervals; if an interval has more than 1000 listings, split it in two again.
 
-Ishga tushirish:  python olx_scraper.py
-To'xtatib, qayta ishga tushirsangiz, oldin saqlangan e'lonlar qayta yozilmaydi.
+Run:  python olx.py
+If you stop and restart it, listings that were already saved are not written again.
 """
 import csv
 import os
@@ -17,12 +17,12 @@ import time
 import requests
 
 API = "https://www.olx.uz/api/v1/offers/"
-CATEGORY = 108                     # Transport -> Yengil avtomobillar
-LIMIT = 40                         # bitta so'rovdagi e'lonlar soni
-CAP = 1000                         # API bitta qidiruvda beradigan maksimum
+CATEGORY = 108                     # Transport -> Passenger cars
+LIMIT = 40                         # listings per request
+CAP = 1000                         # maximum the API returns for one search
 OUT = os.path.join(os.path.dirname(__file__), "data", "raw", "olx_raw.csv")
 
-# OLX parametr kaliti -> CSV ustun nomi
+# OLX parameter key -> CSV column name
 PARAMS = {
     "model": "model",
     "motor_year": "year",
@@ -59,9 +59,9 @@ def fetch(offset, price_from, price_to):
         except (requests.RequestException, ValueError) as e:
             if wait is None:
                 break
-            print(f"  sayt javob bermadi ({e.__class__.__name__}), {wait // 60} daqiqa kutaman...")
+            print(f"  no response from the site ({e.__class__.__name__}), waiting {wait // 60} min...")
             time.sleep(wait)
-    raise RuntimeError("OLX javob bermayapti, keyinroq qayta ishga tushiring.")
+    raise RuntimeError("OLX is not responding, run again later.")
 
 
 def to_row(o):
@@ -79,7 +79,7 @@ def to_row(o):
         v = p.get("value") or {}
         if p["key"] == "price":
             row["price"] = v.get("value")
-            row["currency"] = v.get("currency")          # UYE = dollar, UZS = so'm
+            row["currency"] = v.get("currency")          # UYE = US dollar, UZS = Uzbek sum
             row["price_uzs"] = v.get("converted_value") or (v.get("value") if v.get("currency") == "UZS" else None)
             row["negotiable"] = v.get("negotiable")
         elif p["key"] in PARAMS:
@@ -95,12 +95,12 @@ def already_saved():
 
 
 def scrape_range(lo, hi, writer, seen, f):
-    """[lo, hi] narx oralig'idagi e'lonlarni yig'adi, 1000 dan ko'p bo'lsa ikkiga bo'ladi."""
+    """Collects listings in the [lo, hi] price range; splits it in two if there are more than 1000."""
     first = fetch(0, lo, hi)
     total = first.get("metadata", {}).get("visible_total_count", 0)
     if total >= CAP and hi - lo > 1:
         mid = (lo + hi) // 2
-        print(f"  {lo:,}-{hi:,}: {total}+ ta e'lon, ikkiga bo'lyapman")
+        print(f"  {lo:,}-{hi:,}: {total}+ listings, splitting in two")
         scrape_range(lo, mid, writer, seen, f)
         scrape_range(mid + 1, hi, writer, seen, f)
         return
@@ -117,20 +117,20 @@ def scrape_range(lo, hi, writer, seen, f):
             break
         data = fetch(offset, lo, hi)
     f.flush()
-    print(f"{lo:,}-{hi:,}: {total} ta e'lon, +{added} yangi, jami {len(seen)}")
+    print(f"{lo:,}-{hi:,}: {total} listings, +{added} new, {len(seen)} total")
 
 
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     seen = already_saved()
-    print(f"Oldin saqlangan: {len(seen)} ta e'lon")
+    print(f"Already saved: {len(seen)} listings")
     new_file = not os.path.exists(OUT)
     with open(OUT, "a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
         if new_file:
             writer.writeheader()
-        # Narx filtri so'mda ishlaydi (dollardagi e'lonlar ham so'mga o'girib solishtiriladi):
-        # 0 dan 10 mlrd so'mgacha.
+        # The price filter works in sum (dollar listings are converted to sum for comparison):
+        # from 0 to 10 billion sum.
         scrape_range(0, 10_000_000_000, writer, seen, f)
 
 

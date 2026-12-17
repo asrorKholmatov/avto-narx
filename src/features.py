@@ -1,7 +1,7 @@
-"""Mashina narxi modeli uchun belgilar (feature) yaratish.
+"""Feature engineering for the car price model.
 
-Bu klass pipeline ichida ishlatiladi, shuning uchun alohida modulda turadi:
-saqlangan modelni (joblib) boshqa joyda yuklaganda ham shu kod topilishi kerak.
+This class is used inside the pipeline, so it lives in its own module: the code must be
+importable wherever the saved (joblib) model is loaded.
 """
 import numpy as np
 import pandas as pd
@@ -21,12 +21,12 @@ FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 
 class CarFeatureBuilder(BaseEstimator, TransformerMixin):
-    """Xom ustunlardan model uchun belgilar yasaydi.
+    """Builds model features from the raw columns.
 
-    - age: mashina yoshi (yil o'rniga)
-    - log_mileage, mileage_per_year: probegdan hosil qilingan belgilar
-    - condition_score: holatni tartibli songa o'giradi (Needs repair=0 ... New=4)
-    - brand_model: "Chevrolet Cobalt"; kam uchraydigan modellar "<brand> Other" ga birlashadi
+    - age: car age (instead of year)
+    - log_mileage, mileage_per_year: features derived from mileage
+    - condition_score: condition as an ordinal number (Needs repair=0 ... New=4)
+    - brand_model: e.g. "Chevrolet Cobalt"; rare models are grouped into "<brand> Other"
     """
 
     def __init__(self, min_model_count=10):

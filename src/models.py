@@ -1,12 +1,12 @@
-"""XGBoost uchun sklearn bilan to'liq mos o'ram.
+"""Fully sklearn-compatible wrapper around XGBoost.
 
-- Kategorik ustunlar (matn turidagi) fit paytida avtomatik aniqlanadi va XGBoost'ning native
-  kategorik split'i bilan ishlatiladi (`enable_categorical=True`).
-- Ko'p qiymatli ustunlar (brand, brand_model) uchun qo'shimcha ravishda TargetEncoder belgisi
-  qo'shiladi (5-fold cross-fitting, leakage'siz).
-- Daraxtlar soni o'quv to'plamining ichki 10% qismida early stopping bilan tanlanadi.
+- Categorical columns (string dtype) are detected at fit time and handled by XGBoost's native
+  categorical splits (`enable_categorical=True`).
+- High-cardinality columns (brand, brand_model) additionally get a TargetEncoder feature
+  (5-fold cross-fitting, no leakage).
+- The number of trees is chosen by early stopping on an inner 10% split of the training data.
 
-Barcha parametrlar __init__ da aniq yozilgan, shuning uchun sklearn `clone()` va joblib bilan ishlaydi.
+All parameters are explicit in __init__, so it works with sklearn `clone()` and joblib.
 """
 import numpy as np
 import pandas as pd
@@ -38,7 +38,7 @@ class XGBoostPriceRegressor(RegressorMixin, BaseEstimator):
         X = pd.DataFrame(X)[list(self.feature_names_in_)].copy()
         te_cols = list(self.target_encode or [])
         if te_cols:
-            if y is not None:  # fit: cross-fitting bilan kodlash
+            if y is not None:  # fit: cross-fitted encoding
                 self.encoder_ = TargetEncoder(target_type="continuous",
                                               cv=KFold(5, shuffle=True, random_state=self.random_state))
                 encoded = self.encoder_.fit_transform(X[te_cols], y)
@@ -47,7 +47,7 @@ class XGBoostPriceRegressor(RegressorMixin, BaseEstimator):
             X[[f"{c}_te" for c in te_cols]] = encoded
         for c in self.cat_features_:
             vals = X[c].astype(str)
-            vals = vals.where(vals.isin(self.categories_[c]))  # noma'lum qiymat -> NaN (XGBoost "missing")
+            vals = vals.where(vals.isin(self.categories_[c]))  # unknown value -> NaN (XGBoost "missing")
             X[c] = pd.Categorical(vals, categories=self.categories_[c])
         return X
 

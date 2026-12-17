@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avto narx — OLX.uz narx bashorati</title>
+<title>Avto Narx — OLX.uz Car Price Prediction</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#dde1e6; --accent:#2a6fdb; --warn:#9a5b00; }
   * { box-sizing:border-box; }
@@ -30,24 +30,24 @@
 </head>
 <body>
 <main>
-  <h1>Avtomobil narxi bashorati</h1>
-  <p class="sub" id="modelline">OLX.uz e'lonlari asosida o'qitilgan model</p>
+  <h1>Car Price Prediction</h1>
+  <p class="sub" id="modelline">Model trained on OLX.uz car listings</p>
 
   <div class="card">
     <form id="f">
-      <label>Brend <select name="brand" id="brand" required></select></label>
+      <label>Brand <select name="brand" id="brand" required></select></label>
       <label>Model <select name="model" id="model" required></select></label>
-      <label>Yil <input name="year" type="number" min="1960" max="2027" value="2020" required></label>
-      <label>Probeg, km <input name="mileage_km" type="number" min="0" max="1000000" step="1000" value="60000" required></label>
-      <label>Dvigatel, l <input name="engine_l" type="number" min="0" max="8" step="0.1" value="1.5" required></label>
-      <label>Yoqilg'i <select name="fuel_type" data-cat="fuel_type"></select></label>
-      <label>Uzatmalar qutisi <select name="transmission" data-cat="transmission"></select></label>
-      <label>Kuzov <select name="body_type" data-cat="body_type"></select></label>
-      <label>Rang <select name="color" data-cat="color"></select></label>
-      <label>Holati <select name="condition" data-cat="condition"></select></label>
-      <label>Egalari soni <select name="owners"><option>1</option><option>2</option><option>3</option><option value="4">4+</option></select></label>
-      <label>Viloyat <select name="region" data-cat="region"></select></label>
-      <button type="submit" id="btn">Narxni hisoblash</button>
+      <label>Year <input name="year" type="number" min="1960" max="2027" value="2020" required></label>
+      <label>Mileage, km <input name="mileage_km" type="number" min="0" max="1000000" step="1000" value="60000" required></label>
+      <label>Engine, l <input name="engine_l" type="number" min="0" max="8" step="0.1" value="1.5" required></label>
+      <label>Fuel <select name="fuel_type" data-cat="fuel_type"></select></label>
+      <label>Transmission <select name="transmission" data-cat="transmission"></select></label>
+      <label>Body type <select name="body_type" data-cat="body_type"></select></label>
+      <label>Color <select name="color" data-cat="color"></select></label>
+      <label>Condition <select name="condition" data-cat="condition"></select></label>
+      <label>Owners <select name="owners"><option>1</option><option>2</option><option>3</option><option value="4">4+</option></select></label>
+      <label>Region <select name="region" data-cat="region"></select></label>
+      <button type="submit" id="btn">Estimate price</button>
     </form>
 
     <div id="result" aria-live="polite">
@@ -57,7 +57,7 @@
       <div class="warn" id="warn"></div>
     </div>
   </div>
-  <footer>API hujjatlari: <a href="/docs">/docs</a> · Model ma'lumoti: <a href="/model/info">/model/info</a></footer>
+  <footer>API docs: <a href="/docs">/docs</a> · Model info: <a href="/model/info">/model/info</a></footer>
 </main>
 
 <script>
@@ -74,8 +74,8 @@ async function init() {
   const [o, info] = await Promise.all([fetch("/options").then(r => r.json()), fetch("/model/info").then(r => r.json())]);
   opts = o;
   const t = info.test_metrics;
-  $("#modelline").textContent = `Model: ${info.model_name} · ${info.trained_rows.toLocaleString("en-US")} ta e'londa o'qitilgan · ` +
-    `testda median xato ${t["MedAPE_%"].toFixed(1)}%, R² ${t.R2.toFixed(3)}`;
+  $("#modelline").textContent = `Model: ${info.model_name} · trained on ${info.trained_rows.toLocaleString("en-US")} listings · ` +
+    `median test error ${t["MedAPE_%"].toFixed(1)}%, R² ${t.R2.toFixed(3)}`;
   const brands = [...o.categories.brand].sort();
   fill($("#brand"), brands, "Chevrolet");
   const defaults = { fuel_type: "Gas-Petrol", transmission: "Automatic", body_type: "Sedan", color: "White", condition: "Good", region: "Tashkent" };
@@ -100,14 +100,14 @@ $("#f").addEventListener("submit", async (e) => {
     const d = await r.json();
     $("#result").style.display = "block";
     if (!r.ok) {
-      $("#price").innerHTML = `<span class="err">Xato</span>`;
+      $("#price").innerHTML = `<span class="err">Error</span>`;
       $("#range80").textContent = JSON.stringify(d.detail);
       $("#range50").textContent = ""; $("#warn").textContent = "";
       return;
     }
     $("#price").textContent = usd(d.price_usd);
-    $("#range80").textContent = `80% ehtimol bilan: ${usd(d.range_80.low)} – ${usd(d.range_80.high)}`;
-    $("#range50").textContent = `50% ehtimol bilan: ${usd(d.range_50.low)} – ${usd(d.range_50.high)}`;
+    $("#range80").textContent = `80% range: ${usd(d.range_80.low)} – ${usd(d.range_80.high)}`;
+    $("#range50").textContent = `50% range: ${usd(d.range_50.low)} – ${usd(d.range_50.high)}`;
     $("#warn").textContent = d.warnings.join(" · ");
   } finally {
     $("#btn").disabled = false;
