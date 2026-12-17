@@ -3,7 +3,7 @@
 An end-to-end ML project that predicts used car prices (USD) from **62,784 car listings** collected from OLX.uz.
 Full cycle: scraping → cleaning → EDA → feature engineering → comparison of 3 algorithms → best model → **FastAPI service (Docker)** → **research paper**.
 
-🌐 **Live demo:** static web app on Netlify — the model runs entirely in the browser ([web/](web/)).
+🌐 **Live demo:** **https://avto-narx.netlify.app** — static web app on Netlify, the model runs entirely in the browser ([web/](web/)).
 
 📄 **Paper:** [paper/paper.pdf](paper/paper.pdf) — data, methodology, results, error analysis and deployment in detail.
 
