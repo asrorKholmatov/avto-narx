@@ -1,0 +1,16 @@
+# Netlify: static site, the model runs in the browser (see web/model.js and export_web_model.py).
+# web/model.json is committed, so no build step is needed.
+[build]
+  publish = "web"
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/model.json"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"

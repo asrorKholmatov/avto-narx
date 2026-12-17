@@ -1,7 +1,7 @@
 # Full pipeline: data -> training -> tests -> service
 PY := .venv-ml/bin/python
 
-.PHONY: setup train predict test serve docker-build docker-run paper
+.PHONY: setup train predict test serve docker-build docker-run paper web
 
 setup:            ## Python 3.12 environment and dependencies
 	python3.12 -m venv .venv-ml
@@ -29,3 +29,6 @@ paper:            ## paper figures and PDF
 	$(PY) paper/make_figures.py
 	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --no-pdf-header-footer \
 		--print-to-pdf=paper/paper.pdf "file://$(CURDIR)/paper/paper.html"
+
+web:              ## export the model for the static site (web/) and check it against the real model
+	$(PY) export_web_model.py --check

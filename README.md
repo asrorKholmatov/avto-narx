@@ -3,6 +3,8 @@
 An end-to-end ML project that predicts used car prices (USD) from **62,784 car listings** collected from OLX.uz.
 Full cycle: scraping → cleaning → EDA → feature engineering → comparison of 3 algorithms → best model → **FastAPI service (Docker)** → **research paper**.
 
+🌐 **Live demo:** static web app on Netlify — the model runs entirely in the browser ([web/](web/)).
+
 📄 **Paper:** [paper/paper.pdf](paper/paper.pdf) — data, methodology, results, error analysis and deployment in detail.
 
 **Stack:** Python, pandas, scikit-learn, XGBoost, PyTorch, FastAPI, Docker, pytest, matplotlib
@@ -65,6 +67,8 @@ Hyperparameters were chosen with a short search on the validation set.
 │   └── nn_model.py             # sklearn wrapper for the PyTorch embedding MLP
 ├── train.py                    # trains and compares the 3 models, saves the best one
 ├── predict.py                  # CLI prediction
+├── export_web_model.py         # exports the model to web/model.json for the static site
+├── web/                        # static web app (Netlify): index.html + model.js (in-browser XGBoost)
 ├── api/
 │   ├── main.py                 # FastAPI service
 │   ├── schemas.py              # pydantic request/response schemas
@@ -143,7 +147,12 @@ An unknown brand or model still gets a prediction, but a note is added to `warni
 docker compose up --build     # http://localhost:8000
 ```
 
-**Cloud (free):** the repo includes a [render.yaml](render.yaml) blueprint — on Render choose *New → Blueprint*, pick this
+**Static web app (Netlify, free):** Netlify cannot run Python, so the final pipeline is exported to JSON
+(`make web`: feature rules, target-encoding tables and the 412 XGBoost trees, 10 MB / 1.2 MB gzipped) and
+[web/model.js](web/model.js) re-implements it in JavaScript. On 3,002 listings the browser predictions match the
+Python model to the dollar. [netlify.toml](netlify.toml) publishes the `web/` folder; no server and no cold starts.
+
+**Cloud API (free):** the repo includes a [render.yaml](render.yaml) blueprint — on Render choose *New → Blueprint*, pick this
 repository and it builds the Dockerfile on a free instance (the image reads `$PORT` and uses ~250 MB of RAM).
 
 **Tests:** `make test` (9 tests: health, validation, monotonicity, batch, unknown brand).
