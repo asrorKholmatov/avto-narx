@@ -1,0 +1,88 @@
+{
+ "data": {
+  "rows": 62784,
+  "brands": 78,
+  "models": 1112,
+  "median_price": 8500.0,
+  "mean_price": 13975.136149337412,
+  "skew_raw": 7.206015621242624,
+  "skew_log": 0.09166463164730654,
+  "year_min": 1960,
+  "year_max": 2026,
+  "top_brand": "Chevrolet",
+  "top_brand_share": 55.310270132517836
+ },
+ "segments": {
+  "median_ape": {
+   "HistGradientBoosting": {
+    "<3k": 26.12,
+    "3–6k": 17.59,
+    "6–10k": 12.57,
+    "10–15k": 10.36,
+    "15–25k": 10.98,
+    "25–50k": 8.1,
+    "50k+": 12.53
+   },
+   "XGBoost": {
+    "<3k": 25.22,
+    "3–6k": 17.85,
+    "6–10k": 13.1,
+    "10–15k": 10.11,
+    "15–25k": 10.4,
+    "25–50k": 6.84,
+    "50k+": 11.01
+   },
+   "PyTorch NN": {
+    "<3k": 24.81,
+    "3–6k": 18.27,
+    "6–10k": 13.05,
+    "10–15k": 11.0,
+    "15–25k": 11.49,
+    "25–50k": 7.36,
+    "50k+": 10.92
+   }
+  },
+  "counts": {
+   "<3k": 1477,
+   "3–6k": 1830,
+   "6–10k": 2089,
+   "10–15k": 1614,
+   "15–25k": 1146,
+   "25–50k": 909,
+   "50k+": 353
+  }
+ },
+ "brand_error": {
+  "Dongfeng": 4.81,
+  "GAC": 5.09,
+  "BYD": 6.41,
+  "Chevrolet": 12.12,
+  "Kia": 12.3,
+  "BMW": 13.27,
+  "Hyundai": 13.61,
+  "Daewoo": 18.93,
+  "Mercedes-Benz": 19.95,
+  "VAZ (Lada)": 21.76,
+  "Moskvich": 23.18,
+  "GAZ": 28.06
+ },
+ "permutation_importance_usd": {
+  "brand": 4385.7,
+  "year": 3262.1,
+  "model": 1610.7,
+  "mileage_km": 1489.1,
+  "transmission": 770.3,
+  "engine_l": 447.1,
+  "fuel_type": 204.1,
+  "condition": 110.5,
+  "body_type": 80.2,
+  "region": 66.3,
+  "color": 42.6,
+  "owners": 36.6
+ },
+ "nn_epochs": {
+  "trained": 56,
+  "best": 49
+ },
+ "xgb_best_iteration": 560
+}

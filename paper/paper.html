@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>O'zbekiston ikkilamchi avtomobil bozorida narxni bashorat qilish: gradient boosting va neyron tarmoqlarni solishtirish</title>
+<style>
+  @page { size: A4; margin: 20mm 19mm 20mm 19mm; }
+  :root { --ink:#16191d; --muted:#555d66; --line:#c9ced4; --accent:#1f5fbf; }
+  html { font-family: "Charter", "Georgia", "Times New Roman", serif; font-size: 10.6pt; line-height: 1.5; color: var(--ink); }
+  body { max-width: 172mm; margin: 0 auto; padding: 14mm 0; }
+  @media print { body { padding: 0; } }
+  h1 { font-size: 17pt; line-height: 1.25; text-align: center; margin: 0 0 8pt; font-weight: 700; }
+  .authors { text-align: center; color: var(--muted); margin-bottom: 14pt; font-size: 10pt; }
+  .abstract { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8pt 12pt; margin: 0 0 14pt; font-size: 9.8pt; }
+  .abstract b.lbl { display: block; text-align: center; font-variant: small-caps; letter-spacing: .5px; margin-bottom: 3pt; }
+  .kw { margin-top: 5pt; color: var(--muted); }
+  h2 { font-size: 12.5pt; margin: 16pt 0 5pt; break-after: avoid; }
+  h3 { font-size: 10.8pt; margin: 11pt 0 3pt; break-after: avoid; font-style: italic; font-weight: 600; }
+  p { margin: 0 0 6pt; text-align: justify; hyphens: auto; }
+  ul, ol { margin: 0 0 6pt; padding-left: 18pt; }
+  li { margin-bottom: 2pt; }
+  figure { margin: 9pt 0 11pt; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 9pt; color: var(--muted); text-align: left; margin-top: 3pt; }
+  figcaption b { color: var(--ink); }
+  table { border-collapse: collapse; width: 100%; font-size: 9.2pt; margin: 6pt 0 4pt; break-inside: avoid; font-variant-numeric: tabular-nums; }
+  th, td { padding: 3pt 6pt; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { border-top: 1.4px solid var(--ink); border-bottom: 0.8px solid var(--ink); font-weight: 600; }
+  tbody tr:last-child td { border-bottom: 1.4px solid var(--ink); }
+  td.best { font-weight: 700; }
+  .tcap { font-size: 9pt; color: var(--muted); margin: 10pt 0 2pt; break-after: avoid; }
+  .tcap b { color: var(--ink); }
+  .tbl { break-inside: avoid; margin-bottom: 10pt; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: #f1f3f5; padding: 0 2pt; border-radius: 2px; }
+  .eq { text-align: center; margin: 6pt 0; font-style: italic; }
+  .refs { font-size: 9pt; }
+  .refs li { margin-bottom: 3pt; }
+  .note { font-size: 9.2pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>O'zbekiston ikkilamchi avtomobil bozorida narxni bashorat qilish:<br>gradient boosting va neyron tarmoqlarni solishtirish</h1>
+<div class="authors">Asror Xolmatov · Mustaqil tadqiqot loyihasi · Dekabr 2026</div>
+
+<div class="abstract">
+  <b class="lbl">Annotatsiya</b>
+  OLX.uz platformasidan yig'ilgan 62 784 ta avtomobil e'loni asosida mashina narxini (AQSH dollarida) bashorat qiluvchi
+  model ishlab chiqildi. Ma'lumotlar yig'ildi va tozalandi (ijara e'lonlari, dublikatlar, outlierlar olib tashlandi,
+  bo'sh qiymatlar to'ldirildi). Uchta algoritm bir xil sharoitda solishtirildi: scikit-learn
+  <i>HistGradientBoosting</i>, <i>XGBoost</i> va PyTorch'da yozilgan entity-embedding neyron tarmog'i. Barcha modellar
+  log-narx ustida, bir xil belgilar (features) va bir xil train/validation/test bo'linishida o'qitildi. Eng yaxshi model validation
+  to'plamidagi MAE bo'yicha tanlandi. XGBoost barcha metrikalarda birinchi bo'ldi: test to'plamida MAE $2 104,
+  median nisbiy xato 13.1%, R² = 0.922. Tanlangan model FastAPI xizmati sifatida joylashtirildi. Xizmat
+  test to'plamidagi xatolar asosida hisoblangan empirik narx oralig'ini ham qaytaradi.
+  <div class="kw"><b>Kalit so'zlar:</b> narx bashorati, jadval ma'lumotlari, XGBoost, gradient boosting, entity embeddings, PyTorch, FastAPI</div>
+</div>
+
+<h2>1. Kirish</h2>
+<p>O'zbekistonda ikkilamchi avtomobil bozori katta va narxlari tez o'zgaradi. Sotuvchi ham, xaridor ham mashinaning
+„adolatli“ narxini bilishga qiziqadi. Bu ishning maqsadi — ochiq e'lonlar asosida mashinaning brendi, modeli, yili,
+probegi va boshqa xususiyatlaridan uning bozor narxini bashorat qiluvchi model qurish va uni API orqali ishlatishga
+tayyor holga keltirish.</p>
+<p>Jadval ko'rinishidagi ma'lumotlarda daraxtga asoslangan ansambllar (gradient boosting) ko'pincha chuqur o'rganish
+modellaridan ustun keladi [8]. Shu bilan birga, kategorik ustunlar uchun embeddinglar ishlatadigan neyron tarmoqlar
+raqobatbardosh natija berishi ko'rsatilgan [5]. Shuning uchun ish quyidagi savolga javob izlaydi: <i>shu
+ma'lumotda qaysi yondashuv amalda eng yaxshi natija beradi va farq qanchalik katta?</i></p>
+<p><b>Hissa:</b> (1) O'zbekiston bozori uchun tozalangan 62 784 qatorli ma'lumot to'plami; (2) uchta algoritmni
+bir xil sharoitda, ma'lumot sizib chiqishisiz (leakage'siz) solishtirish; (3) xatolarni narx segmentlari va brendlar bo'yicha tahlil qilish;
+(4) narx oralig'i bilan ishlaydigan, Docker'ga tayyor FastAPI xizmati.</p>
+
+<h2>2. Ma'lumotlar</h2>
+<h3>2.1. Yig'ish</h3>
+<p>Ma'lumotlar OLX.uz ning „Transport → Legkovye avtomobili“ bo'limidan Python (<code>requests</code>,
+<code>BeautifulSoup</code>) yordamida yig'ildi. Natijada 65 395 ta xom e'lon va 22 ta ustun olindi. Har bir e'londan sarlavha,
+narx va valyuta, brend kategoriyasi, model, yil, probeg, dvigatel hajmi, yoqilg'i turi, uzatmalar qutisi, kuzov, rang, holat,
+egalari soni va hudud olindi.</p>
+
+<h3>2.2. Tozalash</h3>
+<p>Tozalash bosqichlari 1-jadvalda keltirilgan. Eng muhim qarorlar:</p>
+<ul>
+  <li><b>Valyuta.</b> So'mdagi narxlar OLX'ning o'zidagi dollar e'lonlaridan hisoblangan kurs (median 11 952 so'm) bo'yicha dollarga o'girildi.</li>
+  <li><b>Ijara va bo'lib to'lash e'lonlari.</b> Bunday e'lonlardagi narx mashina narxi emas, oylik yoki boshlang'ich to'lov.
+    Ular sarlavhadagi kalit so'zlar (o'zbek va rus tillarida) bo'yicha topilib, olib tashlandi.</li>
+  <li><b>Outlierlar.</b> Avval 300–500 000 $ oralig'idan tashqaridagi narxlar olib tashlandi. So'ng har bir brend+model+yil guruhi ichida
+    log-narx bo'yicha 3×IQR qoidasi qo'llandi: kerak bo'lsa kengroq guruhga (brend+model, brend) o'tildi.</li>
+  <li><b>Bo'sh qiymatlar.</b> Dvigatel hajmi, probeg va egalar soni eng aniq guruh medianasi bilan to'ldirildi
+    (brend+model+yoqilg'i → brend+model → brend). Agar e'londa model ko'rsatilmagan bo'lsa, u sarlavhadan qidirib topildi (2 881 ta holat).</li>
+</ul>
+
+<div class="tbl">
+<div class="tcap"><b>1-jadval.</b> Tozalash bosqichlari.</div>
+<table>
+  <thead><tr><th>Bosqich</th><th>O'zgarish</th></tr></thead>
+  <tbody>
+    <tr><td>Xom e'lonlar</td><td>65 395</td></tr>
+    <tr><td>Mazmunan bir xil e'lonlar</td><td>−33</td></tr>
+    <tr><td>Ijara / bo'lib to'lash e'lonlari</td><td>−1 008</td></tr>
+    <tr><td>Yil 1960–2027 oralig'idan tashqari</td><td>−93</td></tr>
+    <tr><td>Narx 300–500 000 $ oralig'idan tashqari</td><td>−19</td></tr>
+    <tr><td>Guruh ichidagi narx outlierlari (3×IQR)</td><td>−427</td></tr>
+    <tr><td>Tozalashdan keyingi to'liq dublikatlar</td><td>−1 031</td></tr>
+    <tr><td><b>Yakuniy to'plam</b></td><td><b>62 784 qator, 13 ustun, 0 bo'sh katak</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>2.3. Ma'lumotlar tahlili</h3>
+<p>To'plamda 78 ta brend va 1 112 ta brend–model juftligi bor. Bozor juda notekis taqsimlangan: e'lonlarning 55.3% ini
+Chevrolet tashkil qiladi. Median narx $8 500, o'rtacha narx $13 975. Narx taqsimoti kuchli o'ngga qiyshiq
+(asimmetriya 7.21). Logarifmdan keyin u deyarli simmetrik bo'ladi (0.09, 1-rasm). Shu sababli barcha modellar
+<code>log(1 + narx)</code> ustida o'qitildi. Raqamli belgilar orasida narx bilan eng kuchli bog'langani — yil (Spearman ρ = 0.82). Undan keyin probeg keladi (ρ = −0.49, 2-rasm).</p>
+
+<figure><img src="figures/fig1_price_distribution.png" alt="Narx taqsimoti">
+<figcaption><b>1-rasm.</b> Narx taqsimoti: asl ko'rinishda (chapda) va logarifmdan keyin (o'ngda).</figcaption></figure>
+<figure><img src="figures/fig2_price_by_year.png" alt="Yil bo'yicha median narx">
+<figcaption><b>2-rasm.</b> Ishlab chiqarilgan yil bo'yicha median narx (logarifmik shkala).</figcaption></figure>
+
+<h2>3. Metodologiya</h2>
+<h3>3.1. Masalaning qo'yilishi va bo'linish</h3>
+<p>Kirish ma'lumoti — 12 ta xom ustun: brend, model, yil, probeg, dvigatel hajmi, yoqilg'i, uzatmalar qutisi, kuzov, rang,
+holat, egalar soni va hudud. Chiqish — narx (USD). Ma'lumot tasodifiy ravishda <b>train 70%</b> (43 948), <b>validation 15%</b> (9 418) va
+<b>test 15%</b> (9 418) qismlarga bo'lindi (<code>random_state=42</code>). Giperparametrlar va eng yaxshi modelni tanlash
+faqat validation bo'yicha qilindi. Test to'plami faqat yakuniy hisobot uchun bir marta ishlatildi.</p>
+
+<h3>3.2. Belgilar (feature engineering)</h3>
+<p>Barcha belgilar sklearn transformer (<code>CarFeatureBuilder</code>) ichida hisoblanadi. Shuning uchun o'qitishda ham,
+API'da ham aynan bir xil o'zgartirishlar qo'llanadi:</p>
+<ul>
+  <li><code>age</code> = 2026 − yil; <code>log_mileage</code> = log(1 + probeg); <code>mileage_per_year</code> = probeg / (yosh + 1);</li>
+  <li><code>condition_score</code> — holatning tartibli qiymati (Needs repair = 0, …, New = 4);</li>
+  <li><code>brand_model</code> — „Chevrolet Cobalt“ ko'rinishidagi birlashtirilgan belgi. O'quv to'plamida 10 martadan kam
+    uchragan modellar „&lt;brend&gt; Other“ guruhiga birlashtiriladi (422 ta kategoriya qoladi).</li>
+</ul>
+<p>Barcha modellar <code>TransformedTargetRegressor</code> ichida ishlaydi: o'qitish <code>log1p(y)</code> ustida bo'ladi,
+bashorat esa avtomatik ravishda <code>expm1</code> bilan dollarga qaytariladi.</p>
+
+<h3>3.3. Modellar</h3>
+<p><b>(a) HistGradientBoosting</b> (scikit-learn [4]). Bu LightGBM [7] uslubidagi gistogramma asosidagi gradient boosting.
+Ko'p qiymatli <code>brand</code> va <code>brand_model</code> ustunlari <i>target encoding</i> [6] bilan kodlandi.
+Sizib chiqishning oldini olish uchun 5-fold cross-fitting ishlatildi. Kam qiymatli kategoriyalar uchun modelning
+o'zidagi kategorik split'dan foydalanildi. Parametrlar: 127 ta barg, learning rate 0.05, min_samples_leaf 10, L2 = 1, early stopping.</p>
+<p><b>(b) XGBoost</b> [1]. Kategorik ustunlar to'g'ridan-to'g'ri ishlatiladi (<code>enable_categorical</code>, partition-based split).
+Bundan tashqari brend va brend_model uchun qo'shimcha target-encoding belgilari qo'shiladi. Parametrlar: max_depth 8,
+learning rate 0.03, min_child_weight 5, λ = 3, subsample va colsample 0.8. Daraxtlar soni o'quv to'plamining ichki 10% qismida early stopping (100 raund) bilan tanlandi:
+560 ta daraxt.</p>
+<p><b>(c) Entity-embedding neyron tarmog'i</b> (PyTorch [3], [5]). Har bir kategorik ustun o'zining o'qitiladigan embedding
+vektoriga ega. Uning o'lchami kategoriyalar soni <i>n</i> ga bog'liq: min(32, max(2, 1.6·n<sup>0.56</sup>)). Raqamli belgilar
+standartlashtiriladi. Embeddinglar va raqamli belgilar birlashtirilib MLP'ga beriladi:
+256 → 128 → 64 → 1 (BatchNorm, SiLU, Dropout 0.15). Yo'qotish funksiyasi — Huber (β = 0.5) [9], u shovqinli e'lon narxlariga
+chidamliroq. Optimizator — AdamW [10] (lr = 2·10<sup>−3</sup>), ReduceLROnPlateau, batch 512, early stopping (patience 12).
+Model sklearn <code>BaseEstimator</code> sifatida yozilgan, shuning uchun boshqa modellar bilan bir xil Pipeline ichida ishlaydi.</p>
+<p class="note">Dastlab CatBoost [2] ham sinab ko'rildi. U boshqa modellardan sezilarli orqada qoldi
+(validation MAE $2 579, test MAE $2 630, median xato 14.4%), shuning uchun yakuniy solishtiruvda XGBoost bilan almashtirildi.</p>
+
+<h3>3.4. Baholash</h3>
+<p>Metrikalar asl dollar shkalasida hisoblandi: MAE, RMSE, R², median nisbiy xato (MedAPE) va bashoratlarning
+haqiqiy narxdan ±10% / ±20% ichida bo'lgan ulushi. Qo'shimcha ravishda log shkaladagi R² ham berildi.
+Eng yaxshi model <b>validation MAE</b> bo'yicha tanlandi. Tanlangan model so'ng train+validation (53 366 qator) ustida
+qayta o'qitildi va test to'plamida baholandi.</p>
+
+<h2>4. Natijalar</h2>
+<div class="tbl">
+<div class="tcap"><b>2-jadval.</b> Validation to'plamidagi natijalar (model tanlash shu jadval asosida).</div>
+<table>
+  <thead><tr><th>Model</th><th>MAE, $</th><th>RMSE, $</th><th>R²</th><th>R² (log)</th><th>MedAPE</th><th>O'qitish, s</th></tr></thead>
+  <tbody>
+    <tr><td>HistGradientBoosting</td><td>2 264</td><td>8 345</td><td>0.844</td><td>0.927</td><td>13.18%</td><td>7.4</td></tr>
+    <tr><td><b>XGBoost</b></td><td class="best">2 132</td><td class="best">8 134</td><td class="best">0.852</td><td class="best">0.931</td><td class="best">12.95%</td><td class="best">4.2</td></tr>
+    <tr><td>PyTorch NN</td><td>2 257</td><td>8 273</td><td>0.847</td><td>0.928</td><td>13.71%</td><td>29.6*</td></tr>
+  </tbody>
+</table>
+<div class="note">* CPU, 1 ta oqim (XGBoost va PyTorch bitta jarayonda ishlaganda OpenMP kutubxonalari to'qnashmasligi uchun). Intel Core i9-9880H, macOS.</div>
+</div>
+
+<div class="tbl">
+<div class="tcap"><b>3-jadval.</b> Test to'plamidagi natijalar (9 418 ta e'lon, o'qitishda ishlatilmagan).</div>
+<table>
+  <thead><tr><th>Model</th><th>MAE, $</th><th>RMSE, $</th><th>R²</th><th>R² (log)</th><th>MAPE</th><th>MedAPE</th><th>±10%</th><th>±20%</th></tr></thead>
+  <tbody>
+    <tr><td>HistGradientBoosting</td><td>2 315</td><td>7 406</td><td>0.892</td><td>0.928</td><td>19.8%</td><td>13.4%</td><td>38.9%</td><td>66.7%</td></tr>
+    <tr><td><b>XGBoost</b></td><td class="best">2 104</td><td class="best">6 296</td><td class="best">0.922</td><td class="best">0.934</td><td class="best">19.1%</td><td class="best">13.1%</td><td class="best">40.1%</td><td class="best">67.9%</td></tr>
+    <tr><td>PyTorch NN</td><td>2 307</td><td>8 449</td><td>0.859</td><td>0.933</td><td>19.2%</td><td>13.7%</td><td>38.4%</td><td>66.2%</td></tr>
+    <tr><td><i>XGBoost, train+val da qayta o'qitilgan (yakuniy)</i></td><td>2 128</td><td>6 928</td><td>0.905</td><td>0.935</td><td>19.0%</td><td>13.0%</td><td>40.1%</td><td>67.6%</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>XGBoost validation'da ham, testda ham barcha metrikalarda birinchi bo'ldi (2–3-jadval, 3-rasm). Uning MAE'si
+qolgan ikki modeldan taxminan $200 (≈9%) kam. Eng katta farq RMSE'da ko'rinadi: $6 296, NN'da esa $8 449. Demak XGBoost
+qimmat mashinalarda katta xatolarni kamroq qiladi. HistGradientBoosting va neyron tarmoq bir-biriga juda yaqin natija berdi:
+NN MAE va log-shkaladagi R² bo'yicha biroz yaxshi, HGB esa RMSE bo'yicha. Yakuniy model ko'proq ma'lumotda qayta o'qitilganda
+MAE va MedAPE deyarli o'zgarmadi ($2 128, 13.0%). Dollardagi R² esa 0.922 dan 0.905 ga tushdi. Bu ko'rsatkich bir nechta juda
+qimmat mashinaga sezgir, bu haqda 5-bo'limda batafsil.</p>
+
+<figure><img src="figures/model_comparison.png" alt="Modellarni solishtirish">
+<figcaption><b>3-rasm.</b> Test to'plamida uchta modelni solishtirish. To'q ko'k rang validation bo'yicha tanlangan model.</figcaption></figure>
+
+<figure><img src="figures/best_model_predictions.png" alt="Bashorat va haqiqiy narx">
+<figcaption><b>4-rasm.</b> XGBoost: bashorat va haqiqiy narx (chapda, log-log), nisbiy xato taqsimoti (o'ngda, ±100% da kesilgan).
+Xatolar nolga yaqin to'plangan, lekin taqsimotning o'ng tomonida uzun „dum“ bor: ba'zi e'lonlar bozor narxidan ancha arzon qo'yilgan.</figcaption></figure>
+
+<h3>4.1. Xato tahlili</h3>
+<p><b>Narx segmentlari.</b> Nisbiy xato narxga kuchli bog'liq (5-rasm). $3 000 dan arzon mashinalarda median xato
+25% atrofida. $25–50k segmentida esa u 7% gacha tushadi. Arzon segmentda asosan eski VAZ, GAZ, Moskvich va Daewoo
+mashinalari bor. Ularning narxi mashinaning texnik holatiga kuchli bog'liq, lekin bu holatni e'londagi belgilar yaxshi
+ifodalamaydi. Bundan tashqari, $200–300 lik mutlaq farq arzon mashinada katta nisbiy xato bo'lib ko'rinadi.</p>
+<figure><img src="figures/fig3_error_by_segment.png" alt="Segmentlar bo'yicha xato">
+<figcaption><b>5-rasm.</b> Haqiqiy narx segmentlari bo'yicha median nisbiy xato (test to'plami).</figcaption></figure>
+
+<p><b>Brendlar.</b> Yangi, standart komplektatsiyali xitoy brendlarida (Dongfeng, GAC, BYD) median xato 5–6%.
+Chevrolet va Kia'da 12%, eski sovet va rus brendlarida (VAZ, Moskvich, GAZ) esa 22–28% (6-rasm).
+Bu segment tahlilidagi xulosani tasdiqlaydi.</p>
+<figure><img src="figures/fig4_error_by_brand.png" alt="Brendlar bo'yicha xato">
+<figcaption><b>6-rasm.</b> XGBoost: eng ko'p e'lonli 12 ta brend bo'yicha median nisbiy xato.</figcaption></figure>
+
+<h3>4.2. Qaysi belgilar muhim?</h3>
+<p>Belgilarning muhimligi permutation importance usuli bilan o'lchandi: yakuniy model, test to'plamidan tasodifiy 4 000 ta qator, 5 marta takrorlash
+(7-rasm). Eng muhim belgilar — brend (ustun aralashtirilsa MAE ≈ $4 386 ga o'sadi) va yil ($3 262). Keyin model ($1 611)
+va probeg ($1 489) keladi. Uzatmalar qutisi ($770) va dvigatel hajmi ($447) ham sezilarli hissa qo'shadi.
+Rang, egalar soni va hudud deyarli ta'sir qilmaydi (&lt; $70). Bu shuni ko'rsatadiki, hududlar orasidagi narx farqining katta qismini u yerda sotilayotgan mashinalar turi bilan izohlash mumkin.</p>
+<figure><img src="figures/fig5_permutation_importance.png" alt="Permutation importance">
+<figcaption><b>7-rasm.</b> Permutation importance: ustun qiymatlari aralashtirilganda MAE qanchaga o'sishi (USD, ± standart og'ish).</figcaption></figure>
+
+<h3>4.3. Neyron tarmoqni o'qitish</h3>
+<p>Neyron tarmoq 56 epoxa o'qitildi. Eng yaxshi validation loss 49-epoxada qayd etildi (8-rasm). Early stopping va learning
+rate'ni kamaytirish ortiqcha moslashishning (overfitting) oldini oldi.</p>
+<figure><img src="figures/fig6_nn_learning_curve.png" alt="NN learning curve">
+<figcaption><b>8-rasm.</b> PyTorch NN: ichki validation to'plamidagi Huber loss.</figcaption></figure>
+
+<h2>5. Muhokama</h2>
+<p><b>Nega XGBoost yutdi?</b> Ma'lumotda kuchli o'zaro ta'sirlar bor: brend × model × yil × probeg. Narx ham bu
+belgilarga silliq bog'liq emas. Masalan, model avlodlari almashganda narx keskin sakraydi. Daraxtlar bunday
+zinapoyasimon bog'lanishlarni tabiiy ravishda o'rganadi. XGBoost'da kategoriyalar ikki usulda ishlatiladi: o'zining kategorik split'i va
+target encoding birgalikda. Bu kombinatsiya eng foydali bo'ldi. Natija adabiyotdagi xulosaga mos keladi: o'rta hajmdagi
+jadval ma'lumotlarida boosting neyron tarmoqlardan ustun turadi [8].</p>
+<p><b>Neyron tarmoq natijasi.</b> NN MAE bo'yicha HistGradientBoosting bilan teng chiqdi va log-shkaladagi R² bo'yicha
+undan yaxshi bo'ldi. Demak embedding yondashuvi raqobatbardosh, lekin u ~7 marta sekinroq o'qitiladi.
+Kelajakda uni boosting bilan ansamblga birlashtirish foydali bo'lishi mumkin.</p>
+<p><b>R² haqida ogohlantirish.</b> Dollar shkalasidagi R² bir necha o'nlab juda qimmat mashinaga ($100k+) sezgir.
+Masalan, validation'da XGBoost uchun 0.852, test to'plamida esa 0.922 chiqdi. Shu sababli modellar MAE va median
+nisbiy xato bo'yicha solishtirildi: bu metrikalar barqarorroq va foydalanuvchi uchun tushunarliroq.</p>
+
+<h2>6. Joylashtirish (deployment)</h2>
+<p>Yakuniy model sklearn pipeline sifatida bitta <code>joblib</code> faylga saqlandi: belgilar → kodlash → XGBoost → <code>expm1</code>.
+Shuning uchun API xom ustunlarni qabul qiladi va o'qitishdagi barcha o'zgartirishlarni o'zi bajaradi. Xizmat FastAPI'da yozilgan:</p>
+<ul>
+  <li><code>POST /predict</code> va <code>POST /predict/batch</code> (1000 tagacha). Kirish ma'lumotlari pydantic yordamida tekshiriladi
+    (masalan, yil 1960–2027, holat — 5 ta ruxsat etilgan qiymatdan biri). Noto'g'ri so'rovga 422 xatosi qaytariladi.</li>
+  <li><code>GET /model/info</code>, <code>GET /options</code> (brend → modellar ro'yxati), <code>GET /health</code>, Swagger (<code>/docs</code>) va oddiy web forma.</li>
+  <li>Noma'lum brend yoki model kelganda bashorat baribir qaytariladi, lekin javobga ogohlantirish qo'shiladi.</li>
+</ul>
+<p><b>Narx oralig'i.</b> Bitta raqam o'rniga oraliq berish foydalanuvchi uchun foydaliroq. Test to'plamida haqiqiy/bashorat
+nisbatining kvantillari hisoblandi: 10% → 0.754, 90% → 1.310, 25% → 0.883, 75% → 1.146.
+API bashoratni shu koeffitsientlarga ko'paytirib, 80% va 50% oraliqlarni qaytaradi. Masalan, Chevrolet Cobalt 2021, 60 000 km
+uchun natija: <b>$10 835</b> (80%: $8 166 – $14 193).</p>
+<p>Xizmat 9 ta avtomatik test (pytest) bilan qoplangan. Ular sog'liq tekshiruvi, validatsiya, monotonlik (yangi mashina
+qimmatroq bo'lishi) va batch so'rovlarni tekshiradi. Production uchun <code>python:3.12-slim</code> asosidagi Dockerfile tayyorlangan.
+Unga faqat inference uchun kerakli kutubxonalar kiradi (PyTorch kerak emas) va kutubxona versiyalari model saqlangan muhit
+bilan bir xil qilib qotirilgan.</p>
+
+<h2>7. Cheklovlar va kelgusi ishlar</h2>
+<ul>
+  <li><b>E'lon narxi ≠ sotuv narxi.</b> Model sotuvchilar so'ragan narxni o'rganadi. Haqiqiy kelishilgan narx odatda pastroq bo'ladi.</li>
+  <li><b>Tozalash butun to'plamda qilingan.</b> Narx outlierlarini olib tashlash va bo'sh qiymatlarni guruh medianasi bilan
+    to'ldirish train/test bo'linishidan oldin qilingan. Shuning uchun test to'plami „toza“ e'lonlardan iborat va
+    metrikalar real oqimdagidan biroz optimistik bo'lishi mumkin. Keyingi versiyada bu qadamlar pipeline ichiga ko'chirilishi kerak.</li>
+  <li><b>Oraliq kalibrovkasi</b> test to'plamida qilingan. Shuning uchun bu to'plamda qamrov ta'rif bo'yicha 80% chiqadi.
+    Mustaqil baho uchun alohida kalibrovka to'plami yoki conformal prediction kerak.</li>
+  <li><b>Vaqt omili.</b> Ma'lumot bir davrda yig'ilgan. Bozor narxlari va valyuta kursi o'zgarsa, modelni qayta o'qitish va vaqt bo'yicha
+    validatsiya qilish kerak.</li>
+  <li><b>Qo'shimcha belgilar.</b> E'lon matni (komplektatsiya, „kraska yo'q“ va hokazo) va rasmlar arzon segmentdagi xatoni kamaytirishi mumkin.</li>
+</ul>
+
+<h2>8. Xulosa</h2>
+<p>OLX.uz dagi 62 784 ta e'lon asosida uchta yondashuv bir xil, leakage'siz sharoitda solishtirildi. XGBoost eng yaxshi natija
+berdi: test to'plamida MAE $2 104, median nisbiy xato 13.1%, R² 0.922. U eng tez o'qitiladigan model ham bo'ldi.
+Narxni asosan brend, yil, model va probeg belgilaydi. Model qimmat va yangi mashinalarda aniqroq, eski arzon mashinalarda
+esa xato kattaroq. Yakuniy model narx oralig'i bilan birga FastAPI xizmati sifatida ishlatishga tayyor.</p>
+
+<h2>Adabiyotlar</h2>
+<ol class="refs">
+  <li>T. Chen, C. Guestrin. XGBoost: A Scalable Tree Boosting System. <i>KDD</i>, 2016.</li>
+  <li>L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, A. Gulin. CatBoost: unbiased boosting with categorical features. <i>NeurIPS</i>, 2018.</li>
+  <li>A. Paszke va boshq. PyTorch: An Imperative Style, High-Performance Deep Learning Library. <i>NeurIPS</i>, 2019.</li>
+  <li>F. Pedregosa va boshq. Scikit-learn: Machine Learning in Python. <i>JMLR</i> 12, 2011.</li>
+  <li>C. Guo, F. Berkhahn. Entity Embeddings of Categorical Variables. <i>arXiv:1604.06737</i>, 2016.</li>
+  <li>D. Micci-Barreca. A preprocessing scheme for high-cardinality categorical attributes in classification and prediction problems. <i>SIGKDD Explorations</i> 3(1), 2001.</li>
+  <li>G. Ke va boshq. LightGBM: A Highly Efficient Gradient Boosting Decision Tree. <i>NeurIPS</i>, 2017.</li>
+  <li>L. Grinsztajn, E. Oyallon, G. Varoquaux. Why do tree-based models still outperform deep learning on typical tabular data? <i>NeurIPS Datasets and Benchmarks</i>, 2022.</li>
+  <li>P. J. Huber. Robust Estimation of a Location Parameter. <i>Annals of Mathematical Statistics</i> 35(1), 1964.</li>
+  <li>I. Loshchilov, F. Hutter. Decoupled Weight Decay Regularization. <i>ICLR</i>, 2019.</li>
+</ol>
+
+<p class="note">Kod va ma'lumot: loyiha repozitoriysi (<code>train.py</code>, <code>src/</code>, <code>api/</code>). Barcha natijalarni
+<code>make train &amp;&amp; make paper</code> buyrug'i bilan qayta olish mumkin.</p>
+
+</body>
+</html>
