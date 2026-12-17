@@ -1,0 +1,19 @@
+# Muhitlar
+.venv/
+.venv-ml/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Muharrir / tizim
+.claude/
+.DS_Store
+
+# Xom ma'lumot: hajmi katta (38 MB) va e'lon matnlarida sotuvchilarning telefon raqamlari bor
+data/raw/
+# data/processed/olx_clean.csv bilan bir xil nusxa
+olx_cars_uz.csv
+
+# Kutubxona loglari
+catboost_info/
