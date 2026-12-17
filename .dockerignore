@@ -1,0 +1,12 @@
+.venv/
+.venv-ml/
+data/
+reports/
+paper/
+tests/
+*.ipynb
+catboost_info/
+__pycache__/
+.git/
+.vscode/
+*.csv

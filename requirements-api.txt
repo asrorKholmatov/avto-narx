@@ -1,0 +1,11 @@
+# Faqat API (inference) uchun. Versiyalar model saqlangan muhit bilan bir xil bo'lishi SHART
+# (joblib/pickle fayli boshqa sklearn/pandas versiyasida ochilmasligi yoki xato ishlashi mumkin).
+numpy==1.26.4
+pandas==3.0.6
+scikit-learn==1.10.0
+scipy==1.17.1
+xgboost==2.1.4
+joblib==1.6.0
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+pydantic==2.14.4

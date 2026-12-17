@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avto narx — OLX.uz narx bashorati</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#dde1e6; --accent:#2a6fdb; --warn:#9a5b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:880px; margin:40px auto; padding:0 20px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:24px; }
+  form { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:14px 16px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  input, select { font:inherit; color:var(--ink); padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input:focus, select:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  button { grid-column:1/-1; justify-self:start; font:inherit; font-weight:600; color:#fff; background:var(--accent);
+           border:0; border-radius:8px; padding:10px 22px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #result { margin-top:20px; display:none; }
+  .price { font-size:40px; font-weight:700; letter-spacing:-.5px; }
+  .range { color:var(--muted); margin-top:2px; }
+  .warn { color:var(--warn); font-size:14px; margin-top:10px; }
+  .err { color:#b42318; }
+  footer { color:var(--muted); font-size:13px; margin-top:18px; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Avtomobil narxi bashorati</h1>
+  <p class="sub" id="modelline">OLX.uz e'lonlari asosida o'qitilgan model</p>
+
+  <div class="card">
+    <form id="f">
+      <label>Brend <select name="brand" id="brand" required></select></label>
+      <label>Model <select name="model" id="model" required></select></label>
+      <label>Yil <input name="year" type="number" min="1960" max="2027" value="2020" required></label>
+      <label>Probeg, km <input name="mileage_km" type="number" min="0" max="1000000" step="1000" value="60000" required></label>
+      <label>Dvigatel, l <input name="engine_l" type="number" min="0" max="8" step="0.1" value="1.5" required></label>
+      <label>Yoqilg'i <select name="fuel_type" data-cat="fuel_type"></select></label>
+      <label>Uzatmalar qutisi <select name="transmission" data-cat="transmission"></select></label>
+      <label>Kuzov <select name="body_type" data-cat="body_type"></select></label>
+      <label>Rang <select name="color" data-cat="color"></select></label>
+      <label>Holati <select name="condition" data-cat="condition"></select></label>
+      <label>Egalari soni <select name="owners"><option>1</option><option>2</option><option>3</option><option value="4">4+</option></select></label>
+      <label>Viloyat <select name="region" data-cat="region"></select></label>
+      <button type="submit" id="btn">Narxni hisoblash</button>
+    </form>
+
+    <div id="result" aria-live="polite">
+      <div class="price" id="price"></div>
+      <div class="range" id="range80"></div>
+      <div class="range" id="range50"></div>
+      <div class="warn" id="warn"></div>
+    </div>
+  </div>
+  <footer>API hujjatlari: <a href="/docs">/docs</a> · Model ma'lumoti: <a href="/model/info">/model/info</a></footer>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const usd = (v) => "$" + Math.round(v).toLocaleString("en-US");
+let opts;
+
+function fill(sel, values, preferred) {
+  sel.innerHTML = values.map(v => `<option>${v}</option>`).join("");
+  if (preferred && values.includes(preferred)) sel.value = preferred;
+}
+
+async function init() {
+  const [o, info] = await Promise.all([fetch("/options").then(r => r.json()), fetch("/model/info").then(r => r.json())]);
+  opts = o;
+  const t = info.test_metrics;
+  $("#modelline").textContent = `Model: ${info.model_name} · ${info.trained_rows.toLocaleString("en-US")} ta e'londa o'qitilgan · ` +
+    `testda median xato ${t["MedAPE_%"].toFixed(1)}%, R² ${t.R2.toFixed(3)}`;
+  const brands = [...o.categories.brand].sort();
+  fill($("#brand"), brands, "Chevrolet");
+  const defaults = { fuel_type: "Gas-Petrol", transmission: "Automatic", body_type: "Sedan", color: "White", condition: "Good", region: "Tashkent" };
+  document.querySelectorAll("[data-cat]").forEach(s => fill(s, o.categories[s.dataset.cat], defaults[s.dataset.cat]));
+  onBrand("Cobalt");
+}
+
+function onBrand(preferred) {
+  fill($("#model"), opts.brand_models[$("#brand").value] || [], preferred);
+}
+
+$("#brand").addEventListener("change", () => onBrand());
+
+$("#f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  for (const k of ["year", "owners"]) body[k] = parseInt(body[k]);
+  for (const k of ["mileage_km", "engine_l"]) body[k] = parseFloat(body[k]);
+  $("#btn").disabled = true;
+  try {
+    const r = await fetch("/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    $("#result").style.display = "block";
+    if (!r.ok) {
+      $("#price").innerHTML = `<span class="err">Xato</span>`;
+      $("#range80").textContent = JSON.stringify(d.detail);
+      $("#range50").textContent = ""; $("#warn").textContent = "";
+      return;
+    }
+    $("#price").textContent = usd(d.price_usd);
+    $("#range80").textContent = `80% ehtimol bilan: ${usd(d.range_80.low)} – ${usd(d.range_80.high)}`;
+    $("#range50").textContent = `50% ehtimol bilan: ${usd(d.range_50.low)} – ${usd(d.range_50.high)}`;
+    $("#warn").textContent = d.warnings.join(" · ");
+  } finally {
+    $("#btn").disabled = false;
+  }
+});
+
+init();
+</script>
+</body>
+</html>
