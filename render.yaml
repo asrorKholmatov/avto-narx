@@ -1,0 +1,10 @@
+# Render Blueprint: free Docker web service built from this repository.
+services:
+  - type: web
+    name: avto-narx
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true

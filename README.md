@@ -143,6 +143,9 @@ An unknown brand or model still gets a prediction, but a note is added to `warni
 docker compose up --build     # http://localhost:8000
 ```
 
+**Cloud (free):** the repo includes a [render.yaml](render.yaml) blueprint — on Render choose *New → Blueprint*, pick this
+repository and it builds the Dockerfile on a free instance (the image reads `$PORT` and uses ~250 MB of RAM).
+
 **Tests:** `make test` (9 tests: health, validation, monotonicity, batch, unknown brand).
 
 ## Limitations
