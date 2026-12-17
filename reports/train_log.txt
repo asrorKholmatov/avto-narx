@@ -1,0 +1,24 @@
+Ma'lumot: 62,784 qator  ->  train 43,948 / val 9,418 / test 9,418
+
+=== HistGradientBoosting ===
+     7.4s | val MAE $2,264  R² 0.8439 | test MAE $2,315  RMSE $7,406  R² 0.8917  MedAPE 13.4%
+
+=== XGBoost ===
+     4.2s | val MAE $2,132  R² 0.8517 | test MAE $2,104  RMSE $6,296  R² 0.9218  MedAPE 13.1%
+
+=== PyTorch NN ===
+    29.6s | val MAE $2,257  R² 0.8466 | test MAE $2,307  RMSE $8,449  R² 0.8591  MedAPE 13.7%
+
+Test natijalari:
+                            MAE      RMSE     R2  R2_log  MAPE_%  MedAPE_%  within_10%  within_20%
+HistGradientBoosting  2314.628  7405.990  0.892   0.928  19.796    13.413      38.925      66.702
+XGBoost               2103.798  6295.633  0.922   0.934  19.073    13.146      40.083      67.881
+PyTorch NN            2306.599  8448.892  0.859   0.933  19.150    13.742      38.416      66.161 
+
+Eng yaxshi model (validation MAE bo'yicha): XGBoost
+Eng yaxshi model train+validation da qayta o'qitilmoqda...
+  Yakuniy model test: MAE $2,128  R² 0.9052  MedAPE 13.0%
+
+Saqlandi: models/best_model.joblib
+          models/metrics.json
+          models/serving_meta.json
